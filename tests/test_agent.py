@@ -89,3 +89,16 @@ def test_genie_path():
     r = run_agent("genie: order KPIs", [], DemoBackend(), ScriptedLLM(), SETTINGS)
     assert r.trace[0].name == "ask_genie"
     assert r.answer.sql and "samples.tpch.orders" in r.answer.sql
+
+
+def test_tool_results_expose_call_id_for_citation():
+    llm = FakeLLM(
+        [
+            call(1, "describe_table", full_name="samples.tpch.orders"),
+            call(2, "run_sql", sql="SELECT COUNT(*) AS n FROM samples.tpch.orders", purpose="count"),
+            call(3, "final_answer", answer="12 orders.", confidence="high", sources=["c2"]),
+        ]
+    )
+    run_agent("how many orders", [], DemoBackend(), llm, SETTINGS)
+    tool_msgs = [m for m in llm.seen[-1] if m["role"] == "tool"]
+    assert [json.loads(m["content"])["call_id"] for m in tool_msgs] == ["c1", "c2"]

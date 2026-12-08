@@ -41,8 +41,9 @@ Rules:
   as catalog.schema.table. Allowed schemas: {allowed}.
 - If a tool returns an error, read it, fix the cause and try again. Do not repeat a failing call unchanged.
 - Prefer ask_genie for business KPI questions when a Genie space is available.
-- Finish by calling final_answer exactly once. List in `sources` the tool call ids whose
-  results support your answer. Use confidence "low" when the data is partial or ambiguous.
+- Finish by calling final_answer exactly once. Every tool result contains a "call_id" field;
+  list in `sources` the exact call_id values of the results that support your answer.
+  Use confidence "low" when the data is partial or ambiguous.
 - If the question cannot be answered with the available data, say so plainly.
 """
 
@@ -174,9 +175,30 @@ def run_agent(
             log.info(
                 "tool=%s ok=%s latency_ms=%d summary=%s", call.name, outcome.ok, latency, outcome.summary
             )
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": outcome.model_content})
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "content": _with_call_id(call.id, outcome.model_content),
+                }
+            )
 
     return _fallback(result, "I couldn't finish within the step budget. Try a narrower question.")
+
+
+def _with_call_id(call_id: str, content: str) -> str:
+    """Put the call id inside the tool result so the model can cite it in `sources`.
+
+    Many models never see the tool_call_id metadata, only the content, so without
+    this they cannot produce a grounded answer.
+    """
+    try:
+        payload = json.loads(content)
+    except json.JSONDecodeError:
+        payload = content
+    if isinstance(payload, dict):
+        return json.dumps({"call_id": call_id, **payload}, default=str)
+    return json.dumps({"call_id": call_id, "result": payload}, default=str)
 
 
 def _fallback(result: AgentResult, message: str) -> AgentResult:

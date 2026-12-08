@@ -30,7 +30,8 @@ jobs:
         with: { name: frontend-dist, path: frontend/dist }
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # Opt-in: set repo variable DATABRICKS_DEPLOY=true once the prod secrets/vars exist.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.DATABRICKS_DEPLOY == 'true'
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     environment: prod

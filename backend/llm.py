@@ -50,6 +50,19 @@ class LLM(Protocol):
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> AssistantMessage: ...
 
 
+def _text(content: Any) -> str | None:
+    """Normalize message content: reasoning models (e.g. GPT OSS) return a list of
+    typed blocks instead of a string. Keep only the visible text blocks."""
+    if content is None or isinstance(content, str):
+        return content
+    parts = []
+    for block in content:
+        b = block if isinstance(block, dict) else getattr(block, "__dict__", {})
+        if b.get("type") == "text" and b.get("text"):
+            parts.append(b["text"])
+    return "\n".join(parts) or None
+
+
 class GatewayLLM:
     def __init__(self, settings: Settings, user: UserContext):
         from openai import OpenAI
@@ -76,7 +89,7 @@ class GatewayLLM:
             ToolCall(id=tc.id, name=tc.function.name, arguments=tc.function.arguments or "{}")
             for tc in (m.tool_calls or [])
         ]
-        return AssistantMessage(content=m.content, tool_calls=calls)
+        return AssistantMessage(content=_text(m.content), tool_calls=calls)
 
 
 # ---------------------------------------------------------------------------

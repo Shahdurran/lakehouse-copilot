@@ -26,3 +26,12 @@ def test_gateway_llm_refuses_without_user_token():
 
 def test_demo_mode_uses_scripted_llm():
     assert isinstance(get_llm(Settings(mode="demo"), USER), ScriptedLLM)
+
+
+def test_text_normalizes_reasoning_blocks():
+    from backend.llm import _text
+
+    blocks = [{"type": "reasoning", "summary": "thinking"}, {"type": "text", "text": "Answer"}]
+    assert _text(blocks) == "Answer"
+    assert _text("plain") == "plain"
+    assert _text(None) is None

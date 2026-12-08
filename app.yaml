@@ -10,7 +10,7 @@ env:
     valueFrom: sql-warehouse
   # Foundation model in Unity Gateway, by its Unity Catalog name (see AI Gateway in the workspace)
   - name: MODEL_SERVICE
-    value: "system.ai.claude-sonnet-4-5"
+    value: "system.ai.databricks-meta-llama-3-3-70b-instruct"
   - name: GENIE_SPACE_ID
     valueFrom: genie-space
   - name: ALLOWED_SCHEMAS

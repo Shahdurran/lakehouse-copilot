@@ -1,0 +1,64 @@
+# Databricks Asset Bundle: deploys the app, binds its resources and sets the
+# on-behalf-of-user API scopes. `databricks bundle deploy -t dev`
+bundle:
+  name: lakehouse-copilot
+
+variables:
+  warehouse_id:
+    description: SQL warehouse (Pro or Serverless) the app queries through
+  serving_endpoint:
+    description: Model Serving endpoint with tool-calling support
+    default: databricks-claude-sonnet-4
+  genie_space_id:
+    description: Genie space the agent can delegate KPI questions to
+
+sync:
+  # frontend/dist is git-ignored but must ship with the app (built in CI / `make build`).
+  include:
+    - frontend/dist/**
+  exclude:
+    - frontend/node_modules/**
+    - tests/**
+
+resources:
+  apps:
+    lakehouse_copilot:
+      name: lakehouse-copilot-${bundle.target}
+      description: Governed conversational analytics agent over Unity Catalog
+      source_code_path: .
+
+      # On-behalf-of-user authorization: data calls run with the signed-in user's
+      # token, downscoped to these APIs, so Unity Catalog grants apply per user.
+      user_api_scopes:
+        - sql
+        - genie
+        - catalog.tables:read
+        - catalog.schemas:read
+
+      # App (service principal) resources. The LLM endpoint is an app capability;
+      # warehouse + Genie are listed so the env vars resolve and the SP can be audited.
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: serving-endpoint
+          serving_endpoint:
+            name: ${var.serving_endpoint}
+            permission: CAN_QUERY
+        - name: genie-space
+          genie_space:
+            name: lakehouse-copilot-genie
+            space_id: ${var.genie_space_id}
+            permission: CAN_RUN
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+  prod:
+    mode: production
+    # Deployed from CI by a service principal (see .github/workflows/ci.yml).
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}

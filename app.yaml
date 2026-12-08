@@ -1,0 +1,18 @@
+# Databricks Apps runtime config.
+# Resource IDs are never hard-coded: each valueFrom key points at an app
+# resource declared in databricks.yml (or added in the Apps UI).
+command: ["python", "-m", "backend"]
+
+env:
+  - name: APP_MODE
+    value: databricks
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: SERVING_ENDPOINT
+    valueFrom: serving-endpoint
+  - name: GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: ALLOWED_SCHEMAS
+    value: "samples.tpch"
+  - name: MAX_ROWS
+    value: "200"

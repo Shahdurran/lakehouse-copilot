@@ -1,0 +1,7 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+sqlglot>=25
+databricks-sdk>=0.40
+databricks-sql-connector>=3.4
+openai>=1.40

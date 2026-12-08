@@ -45,12 +45,7 @@ class DatabricksBackend:
 
     @property
     def _host(self) -> str:
-        host = self._s.databricks_host
-        if not host:
-            from databricks.sdk.core import Config
-
-            host = Config().host or ""  # resolves from the Apps runtime environment
-        return host.removeprefix("https://").rstrip("/")
+        return self._s.workspace_host
 
     def _workspace(self):
         if self._ws is None:

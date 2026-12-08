@@ -33,7 +33,7 @@ flowchart LR
   P --> F[FastAPI<br/>/api/chat]
   F --> G1[Input guardrails<br/>length, injection]
   G1 --> A[Agent loop<br/>bounded steps]
-  A <-->|tool calls, app SP| M[Model Serving<br/>Foundation Model API]
+  A <-->|tool calls, user token| M[Unity Gateway<br/>system.ai foundation model]
   A --> T{Tools}
   T --> V[validate_sql<br/>AST, allowlist, LIMIT]
   V -->|user token| W[(SQL Warehouse<br/>Unity Catalog)]
@@ -43,8 +43,9 @@ flowchart LR
   O --> F
 ```
 
-Identity split: the **LLM endpoint** is called as the app's service principal (model access is
-an app capability); **all data access** is called as the user.
+One identity end to end: the model call (through Unity Gateway) and every data call run with
+the signed-in user's downscoped token, so both model usage and data access are governed and
+attributed per user in Unity Catalog.
 
 ## Agent tools
 
@@ -67,13 +68,14 @@ make test    # 43 tests: 39 pytest + 4 vitest
 
 Demo mode swaps two components behind the same interfaces: `DemoBackend` (SQLite) for
 `DatabricksBackend`, and `ScriptedLLM` (deterministic tool calls, including one deliberately
-bad query) for `ServingLLM`. Everything else (guardrails, agent loop, API, UI) is the
+bad query) for `GatewayLLM`. Everything else (guardrails, agent loop, API, UI) is the
 production code path.
 
 ## Deploy to Databricks
 
 Prerequisites: a workspace with Databricks Apps and user authorization enabled, a Pro or
-Serverless SQL warehouse, a tool-calling Model Serving endpoint, and (optionally) a Genie space
+Serverless SQL warehouse, access to a tool-calling foundation model in Unity Gateway
+(e.g. `system.ai.claude-sonnet-4-5`), and a Genie space
 over `samples.tpch`.
 
 ```bash
@@ -84,8 +86,8 @@ databricks bundle deploy -t dev \
 databricks bundle run lakehouse_copilot -t dev
 ```
 
-`databricks.yml` declares the app, its resources (warehouse, serving endpoint, Genie space) and
-its user API scopes (`sql`, `genie`, `catalog.tables:read`, `catalog.schemas:read`). `app.yaml`
+`databricks.yml` declares the app, its resources (warehouse, Genie space) and
+its user API scopes (`sql`, `genie`, `ai-gateway`, `catalog.tables:read`, `catalog.schemas:read`). `app.yaml`
 maps those resources to env vars with `valueFrom`, so no IDs live in code.
 
 CI (`.github/workflows/ci.yml`): ruff + pytest, vitest + typecheck + build, then on `main` a
@@ -101,7 +103,7 @@ backend/
   tools.py        tool schemas + guarded executors
   guardrails.py   input, SQL, PII and grounding checks (pure, unit-tested)
   data.py         DatabricksBackend (SQL connector, SDK, Genie) / DemoBackend
-  llm.py          ServingLLM (Model Serving, OpenAI-compatible) / ScriptedLLM
+  llm.py          GatewayLLM (Unity Gateway, OpenAI-compatible) / ScriptedLLM
   schemas.py      Pydantic API + AgentAnswer contracts
 frontend/src/     React + TypeScript SPA (chat, result tables, SQL, agent trace)
 tests/            guardrail, agent-loop and API tests

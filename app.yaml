@@ -8,8 +8,9 @@ env:
     value: databricks
   - name: DATABRICKS_WAREHOUSE_ID
     valueFrom: sql-warehouse
-  - name: SERVING_ENDPOINT
-    valueFrom: serving-endpoint
+  # Foundation model in Unity Gateway, by its Unity Catalog name (see AI Gateway in the workspace)
+  - name: MODEL_SERVICE
+    value: "system.ai.claude-sonnet-4-5"
   - name: GENIE_SPACE_ID
     valueFrom: genie-space
   - name: ALLOWED_SCHEMAS

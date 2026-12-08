@@ -1,9 +1,10 @@
 """LLM clients.
 
-`ServingLLM` calls a Databricks Model Serving endpoint (Foundation Model API or
-an external-model endpoint) through its OpenAI-compatible chat interface.
-It authenticates as the *app's service principal*: model access is an app
-capability, while data access stays with the user (see auth.py).
+`GatewayLLM` calls a foundation model through Databricks Unity Gateway, the
+OpenAI-compatible endpoint at /ai-gateway/mlflow/v1, addressing the model by
+its Unity Catalog name (e.g. system.ai.claude-sonnet-4-5). It authenticates
+with the signed-in user's forwarded token (scope `ai-gateway`), so model usage
+is governed and attributed per user, exactly like data access.
 
 `ScriptedLLM` is a deterministic stand-in used in demo mode and in tests. It
 emits real tool calls, including one deliberately bad SQL query, so the
@@ -17,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .auth import UserContext
 from .config import Settings
 
 
@@ -48,12 +50,17 @@ class LLM(Protocol):
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> AssistantMessage: ...
 
 
-class ServingLLM:
-    def __init__(self, settings: Settings):
-        from databricks.sdk import WorkspaceClient
+class GatewayLLM:
+    def __init__(self, settings: Settings, user: UserContext):
+        from openai import OpenAI
 
-        self.name = settings.serving_endpoint
-        self._client = WorkspaceClient().serving_endpoints.get_open_ai_client()
+        if not user.access_token:
+            raise RuntimeError("GatewayLLM requires the user's forwarded token")
+        self.name = settings.model_service
+        self._client = OpenAI(
+            api_key=user.access_token,
+            base_url=f"https://{settings.workspace_host}/ai-gateway/mlflow/v1",
+        )
 
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> AssistantMessage:
         resp = self._client.chat.completions.create(
@@ -166,5 +173,5 @@ class ScriptedLLM:
         return AssistantMessage(None, [ToolCall(f"call_{n + 1}", "final_answer", json.dumps(answer))])
 
 
-def get_llm(settings: Settings) -> LLM:
-    return ServingLLM(settings) if settings.is_databricks else ScriptedLLM()
+def get_llm(settings: Settings, user: UserContext) -> LLM:
+    return GatewayLLM(settings, user) if settings.is_databricks else ScriptedLLM()

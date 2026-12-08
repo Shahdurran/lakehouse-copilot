@@ -1,7 +1,7 @@
 """Runtime configuration.
 
 Values come from environment variables. In a Databricks App, resource-backed
-values (warehouse, serving endpoint, Genie space) are injected through
+values (warehouse, Genie space) are injected through
 `valueFrom` in app.yaml, so no IDs are hard-coded in source.
 """
 
@@ -18,14 +18,15 @@ def _csv(value: str | None) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    # "databricks" = real workspace (OBO auth, SQL warehouse, Model Serving, Genie)
+    # "databricks" = real workspace (OBO auth, SQL warehouse, Unity Gateway, Genie)
     # "demo"       = local SQLite + scripted LLM, no credentials needed
     mode: str = field(default_factory=lambda: os.getenv("APP_MODE", "demo").lower())
 
     databricks_host: str = field(default_factory=lambda: os.getenv("DATABRICKS_HOST", ""))
     warehouse_id: str = field(default_factory=lambda: os.getenv("DATABRICKS_WAREHOUSE_ID", ""))
-    serving_endpoint: str = field(
-        default_factory=lambda: os.getenv("SERVING_ENDPOINT", "databricks-claude-sonnet-4")
+    # Unity Gateway model service: a foundation model addressed by its Unity Catalog name.
+    model_service: str = field(
+        default_factory=lambda: os.getenv("MODEL_SERVICE", "system.ai.claude-sonnet-4-5")
     )
     genie_space_id: str = field(default_factory=lambda: os.getenv("GENIE_SPACE_ID", ""))
 
@@ -43,6 +44,16 @@ class Settings:
     @property
     def is_databricks(self) -> bool:
         return self.mode == "databricks"
+
+    @property
+    def workspace_host(self) -> str:
+        """Bare workspace hostname, e.g. dbc-123.cloud.databricks.com."""
+        host = self.databricks_host
+        if not host:
+            from databricks.sdk.core import Config
+
+            host = Config().host or ""  # resolves from the Apps runtime environment
+        return host.removeprefix("https://").rstrip("/")
 
 
 @lru_cache

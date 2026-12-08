@@ -84,7 +84,7 @@ def chat(
 ) -> ChatResponse:
     t0 = time.perf_counter()
     request_id = request.state.request_id
-    llm = get_llm(settings)
+    llm = get_llm(settings, user)
 
     try:
         question = check_question(body.question, settings.max_question_chars)

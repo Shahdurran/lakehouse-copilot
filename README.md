@@ -63,7 +63,7 @@ attributed per user in Unity Catalog.
 make install
 make api     # FastAPI on :8000 — demo mode: SQLite copy of samples.tpch + scripted LLM
 make ui      # Vite on :5173
-make test    # 43 tests: 39 pytest + 4 vitest
+make test    # 46 tests: 42 pytest + 4 vitest
 ```
 
 Demo mode swaps two components behind the same interfaces: `DemoBackend` (SQLite) for
